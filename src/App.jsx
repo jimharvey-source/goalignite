@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef } from "react";
-import MethodLink from "./MethodLink.jsx";
+import ToolShell from "./ToolShell.jsx";
 import SignInModal from "./SignInModal.jsx";
+import {
+  LEVELS, SIGNIN_THEME, displayName, StepHead, TextField, ToggleGroup, CarriedPanel, Reading, SharpenPanel,
+  OutputBox, NextOnRecord, AddedNote, ResultBar, LastFree, UpgradeModal, Drawer, DrawerItem, HowItWorks, ToolFoot,
+} from "./ToolParts.jsx";
 
-// The way back to the app, from the header and from the end of every result.
-const DASHBOARD_URL = "https://app.management-ignition.com/";
-// Goal Ignite is not sold on its own. Subscriptions and access codes live in the app.
-const SUBSCRIBE_URL = "https://app.management-ignition.com/account";
 // PDF file names: tool, person, then what the work is about, so a saved file says what it is.
 const pdfName = (...parts) => parts
   .map(s => String(s || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60).trim())
@@ -35,9 +35,7 @@ const supabase = createSuiteClient({
   anonKey: "sb_publishable_JQMFDaTz5g-2ZlitosUTeA_C9B48-Lc",
 });
 
-// Management Ignition design system, 4 October 2026. Same names, new values.
-// Teal (accent) is the method speaking: never a button fill, never a link.
-// The tool colour is an identity mark only: the 3px top line.
+// These colours are saved with each challenge zone. The page itself is styled by class in tool.css.
 const COLORS = {
   navy: "#1b2a4a",        // ink: headlines, primary buttons
   navyMid: "#2a3d63",     // ink-2: body copy
@@ -58,17 +56,7 @@ const COLORS = {
   greenLight: "#e8f4ec",
   canvas: "#f6f8fb",
   sunk: "#eef2f6",
-  tool: "#4caf50",        // Goal Ignite
 };
-
-// Names arrive as typed. "joyce adams" shows as "Joyce Adams". Display only.
-const displayName = (s) => String(s || "").trim().split(/\s+/).map(w => w ? w.charAt(0).toUpperCase() + w.slice(1) : w).join(" ");
-
-const FONT = {
-  sans: '"Instrument Sans", -apple-system, "SF Pro Text", "Segoe UI", Helvetica, Arial, sans-serif',
-  spoken: 'Fraunces, "Iowan Old Style", Georgia, serif',
-};
-const SHADOW = "0 1px 2px rgba(27,42,74,0.05), 0 18px 44px -28px rgba(27,42,74,0.30)";
 
 const GOAL_TYPE_INFO = {
   SMART: { label: "SMART Goal", icon: "", desc: "Specific, Measurable, Achievable, Relevant, Timed. Best for structured thinkers and short-to-medium term goals.", color: COLORS.blue, colorLight: COLORS.blueLight },
@@ -134,97 +122,15 @@ function saveLocalGoal(data) { try { const s = getSavedGoals(); s.unshift({...da
 
 const FREE_LIMIT = 3;
 
-function Badge({ color, children }) {
-  const styles = { blue:{bg:COLORS.sunk,text:COLORS.navyMid}, teal:{bg:COLORS.tealLight,text:COLORS.navy}, amber:{bg:COLORS.amberLight,text:COLORS.amber}, green:{bg:COLORS.greenLight,text:COLORS.green}, purple:{bg:COLORS.sunk,text:COLORS.navyMid} };
-  const s = styles[color] || styles.blue;
-  return <span style={{background:s.bg,color:s.text,fontSize:12,fontWeight:600,padding:"3px 10px",borderRadius:999,letterSpacing:"0.01em",fontFamily:FONT.sans}}>{children}</span>;
-}
-
-function OutputBox({ title, content, badge, spoken }) {
-  const [copied, setCopied] = useState(false);
-  const [text, setText] = useState(content);
-  useEffect(() => { setText(content); }, [content]);
-  const copy = () => { navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); };
-  const emailIt = () => { const s=encodeURIComponent(`Goal Ignite: ${title}`), b=encodeURIComponent(text), a=document.createElement("a"); a.href=`mailto:?subject=${s}&body=${b}`; a.target="_blank"; document.body.appendChild(a); a.click(); document.body.removeChild(a); };
-  const shareIt = async () => { if (navigator.share) { try { await navigator.share({title:`Goal Ignite: ${title}`,text}); } catch { emailIt(); } } else { emailIt(); } };
-  return (
-    <div style={{background:COLORS.white,border:`1px solid ${COLORS.border}`,borderRadius:10,overflow:"hidden",marginBottom:16}}>
-      <div style={{padding:"14px 20px",borderBottom:`1px solid ${COLORS.border}`,display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",background:COLORS.white}}>
-        <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
-          <span style={{fontSize:16,fontWeight:600,color:COLORS.navy}}>{title}</span>
-          {badge && <Badge color={badge.color}>{badge.label}</Badge>}
-        </div>
-        <div style={{display:"flex",gap:8}}>
-          <button onClick={copy} style={{fontSize:13,minHeight:36,padding:"0 14px",border:`1px solid ${COLORS.border}`,borderRadius:10,background:copied?COLORS.greenLight:COLORS.white,color:copied?COLORS.green:COLORS.navy,cursor:"pointer",fontWeight:500,fontFamily:FONT.sans}}>{copied?"Copied":"Copy"}</button>
-          <button onClick={shareIt} style={{fontSize:13,minHeight:36,padding:"0 14px",border:`1px solid ${COLORS.border}`,borderRadius:10,background:COLORS.white,color:COLORS.navy,cursor:"pointer",fontWeight:500,fontFamily:FONT.sans}}>Share</button>
-        </div>
-      </div>
-      <textarea value={text} onChange={e=>setText(e.target.value)} style={spoken
-        ? {width:"100%",minHeight:320,padding:"24px 28px",border:"none",outline:"none",resize:"vertical",fontSize:19,lineHeight:"30px",color:COLORS.navy,fontFamily:FONT.spoken,fontVariationSettings:'"SOFT" 0, "WONK" 0',fontWeight:400,boxSizing:"border-box",background:COLORS.white}
-        : {width:"100%",minHeight:280,padding:"20px 24px",border:"none",outline:"none",resize:"vertical",fontSize:15,lineHeight:1.65,color:COLORS.navyMid,fontFamily:FONT.sans,boxSizing:"border-box",background:COLORS.white}} />
-    </div>
-  );
-}
-
-function TextField({ label, value, onChange, placeholder, multiline, required }) {
-  const style = {width:"100%",minHeight:44,padding:"10px 16px",border:`1px solid ${COLORS.border}`,borderRadius:10,fontSize:15,color:COLORS.text,background:COLORS.white,boxSizing:"border-box",fontFamily:FONT.sans};
-  return (
-    <div style={{marginBottom:16}}>
-      {label && <label style={{display:"block",fontSize:13,fontWeight:600,letterSpacing:"0.01em",color:COLORS.muted,marginBottom:8}}>{label}{required && <span style={{color:COLORS.red}}> *</span>}</label>}
-      {multiline ? <textarea value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} rows={3} style={{...style,resize:"vertical"}} /> : <input type="text" value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} style={style} />}
-    </div>
-  );
-}
-
-function ToggleGroup({ label, value, onChange, options }) {
-  return (
-    <div style={{marginBottom:16}}>
-      <label style={{display:"block",fontSize:13,fontWeight:600,letterSpacing:"0.01em",color:COLORS.muted,marginBottom:8}}>{label}</label>
-      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-        {options.map(o => (
-          <button key={o.value} onClick={() => onChange(o.value)} aria-pressed={value===o.value} style={{minHeight:40,padding:"0 18px",border:`1px solid ${value===o.value?COLORS.navy:COLORS.border}`,boxShadow:value===o.value?`inset 0 0 0 1px ${COLORS.navy}`:"none",borderRadius:10,background:value===o.value?COLORS.sunk:COLORS.white,color:COLORS.navy,fontSize:14,fontWeight:value===o.value?600:400,cursor:"pointer",fontFamily:FONT.sans,transition:"all 0.15s"}}>{o.label}</button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function UpgradeModal({ onClose, triggered }) {
-  const heading = triggered === "limit" ? `You have used your ${FREE_LIMIT} free goals`
-    : triggered === "pdf" ? "The branded PDF comes with a subscription"
-    : "Goal Ignite is part of Management Ignition";
-  return (
-    <div role="dialog" aria-modal="true" aria-label={heading} style={{ position: "fixed", inset: 0, background: "rgba(27,42,74,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 }}>
-      <div style={{ background: COLORS.white, borderRadius: 22, boxShadow: SHADOW, padding: "40px 36px", maxWidth: 460, width: "100%", textAlign: "center" }}>
-        <h2 style={{ fontSize: 22, fontWeight: 700, color: COLORS.navy, margin: "0 0 10px", fontFamily: FONT.sans }}>{heading}</h2>
-        <p style={{ fontSize: 14, color: COLORS.muted, margin: "0 0 24px", lineHeight: 1.6, fontFamily: FONT.sans }}>One Management Ignition subscription opens all five tools, with a record for each person on your team and every guide as a branded PDF. If you have an access code, enter it on the same page.</p>
-        <a href={SUBSCRIBE_URL} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 44, padding: "0 24px", background: COLORS.navy, color: "#fff", borderRadius: 10, fontSize: 15, fontWeight: 600, textDecoration: "none", fontFamily: FONT.sans, marginBottom: 10 }}>See subscription options</a>
-        <button onClick={onClose} style={{ background: "none", border: "none", color: COLORS.muted, fontSize: 13, cursor: "pointer", padding: 4, fontFamily: FONT.sans }}>Maybe later</button>
-      </div>
-    </div>
-  );
-}
-
 function HistoryPanel({ items, onClose }) {
   return (
-    <div style={{position:"fixed",inset:0,background:"rgba(27,42,74,0.45)",display:"flex",alignItems:"flex-start",justifyContent:"flex-end",zIndex:1000}}>
-      <div style={{background:COLORS.white,width:"100%",maxWidth:460,height:"100vh",overflowY:"auto",padding:"28px 24px"}}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:24}}>
-          <h3 style={{fontSize:18,fontWeight:700,color:COLORS.navy,margin:0}}>Saved goals</h3>
-          <button onClick={onClose} aria-label="Close" style={{background:"none",border:"none",fontSize:24,minWidth:44,minHeight:44,cursor:"pointer",color:COLORS.navy,fontFamily:FONT.sans}}>×</button>
-        </div>
-        {items.length===0 ? <p style={{color:COLORS.muted,fontSize:14}}>No saved goals yet.</p> : items.map(item => (
-          <div key={item.id} style={{border:`1px solid ${COLORS.border}`,borderRadius:10,padding:"14px 16px",marginBottom:12}}>
-            <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
-              <span style={{fontSize:14,fontWeight:600,color:COLORS.navy}}>{item.goalTitle||"Untitled goal"}</span>
-              <span style={{fontSize:12,color:COLORS.muted}}>{item.date||new Date(item.created_at).toLocaleDateString("en-GB")}</span>
-            </div>
-            <p style={{fontSize:13,color:COLORS.muted,margin:"0 0 6px"}}>{item.managerName} to {item.personName}</p>
-            {item.goalType && <Badge color="teal">{item.goalType}</Badge>}
-          </div>
-        ))}
-      </div>
-    </div>
+    <Drawer title="Saved goals" onClose={onClose}>
+      {items.length === 0 ? <p className="mi-text">No saved goals yet.</p> : items.map(item => (
+        <DrawerItem key={item.id} title={item.goalTitle || "Untitled goal"} date={item.date || new Date(item.created_at).toLocaleDateString("en-GB")} line={`${item.managerName} to ${item.personName}`}>
+          {item.goalType && <span className="mi-tag">{item.goalType}</span>}
+        </DrawerItem>
+      ))}
+    </Drawer>
   );
 }
 
@@ -571,247 +477,155 @@ GOAL_TEMPLATE:
   const signOut = async () => { await supabase.auth.signOut();setUser(null);setIsPro(false); };
   const remaining = isPro?null:Math.max(0,FREE_LIMIT-usageCount);
 
+  const typedName = result?.personName || form.personName;
+  const onTeam = person || teamMatch;
+  const canSave = Boolean(user && splitName(typedName));
+  const shortName = onTeam?.first_name || displayName(splitName(typedName)?.first_name || typedName);
+  const upgrade = (trigger) => () => { setUpgradeTrigger(trigger); setShowUpgrade(true); };
+  const stillTrue = (value) => (value ? ` (from the ${carried.noun}: still true?)` : "");
+
   return (
-    <div style={{fontFamily:FONT.sans,background:COLORS.canvas,color:COLORS.text,minHeight:"100vh"}}>
-      {showUpgrade && <UpgradeModal onClose={()=>setShowUpgrade(false)} triggered={upgradeTrigger} />}
-      {showHistory && <HistoryPanel items={history} onClose={()=>setShowHistory(false)} />}
-      {showAuth && <SignInModal toolName="Goal Ignite" supabase={supabase} theme={{ COLORS, FONT, SHADOW, danger: COLORS.red }} onClose={() => setShowAuth(false)} />}
+    <ToolShell
+      tool="goal"
+      tag="Purpose · the first P"
+      line="Match the goal to the person. Get a practical goal-setting guide and a ready-to-use goal brief in seconds."
+      methodSlug="goal-setting"
+      user={user}
+      isPro={isPro}
+      remaining={remaining}
+      onHistory={() => setShowHistory(true)}
+      onSignIn={() => setShowAuth(true)}
+      onSignOut={signOut}
+      onUpgrade={upgrade("manual")}
+    >
+      {showUpgrade && <UpgradeModal toolName="Goal Ignite" limitHeading={`You have used your ${FREE_LIMIT} free goals`} onClose={() => setShowUpgrade(false)} triggered={upgradeTrigger} />}
+      {showHistory && <HistoryPanel items={history} onClose={() => setShowHistory(false)} />}
+      {showAuth && <SignInModal toolName="Goal Ignite" supabase={supabase} theme={SIGNIN_THEME} onClose={() => setShowAuth(false)} />}
 
-      {/* Header */}
-      <div style={{height:3,background:COLORS.tool}} />
-      <div style={{background:COLORS.canvas,borderBottom:`1px solid ${COLORS.border}`,padding:"0 24px"}}>
-        <div style={{maxWidth:800,margin:"0 auto",display:"flex",justifyContent:"space-between",alignItems:"center",minHeight:68,gap:12,flexWrap:"wrap",padding:"10px 0"}}>
-          <div style={{display:"flex",alignItems:"center",gap:10}}>
-            <img src="/mi-mark.svg" alt="" width="26" height="26" style={{display:"block"}} />
-            <span style={{fontSize:18,fontWeight:600,color:COLORS.navy,letterSpacing:"-0.02em"}}>Goal Ignite</span>
-            <Badge color={isPro?"green":"blue"}>{isPro?"Pro":"Beta"}</Badge>
-          </div>
-          <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
-            <a href={DASHBOARD_URL} style={{background:"none",border:"none",color:COLORS.navyMid,fontSize:14,fontWeight:500,cursor:"pointer",padding:"8px 6px",fontFamily:FONT.sans,textDecoration:"none"}}>Back to dashboard</a>
-            <MethodLink slug="goal-setting" style={{background:"none",border:"none",color:COLORS.navyMid,fontSize:14,fontWeight:500,cursor:"pointer",padding:"8px 6px",fontFamily:FONT.sans}} />
-            <button onClick={()=>setShowHistory(true)} style={{background:"none",border:"none",color:COLORS.navyMid,fontSize:14,fontWeight:500,cursor:"pointer",padding:"8px 6px",fontFamily:FONT.sans}}>History</button>
-            {user?(<><span style={{fontSize:13,color:COLORS.muted,fontFamily:FONT.sans}}>{user.email}</span><button onClick={signOut} style={{background:COLORS.white,border:`1px solid ${COLORS.border}`,borderRadius:10,minHeight:36,padding:"0 14px",fontSize:14,color:COLORS.navy,fontFamily:FONT.sans,cursor:"pointer"}}>Sign out</button></>):(<button onClick={()=>setShowAuth(true)} style={{background:COLORS.white,border:`1px solid ${COLORS.border}`,borderRadius:10,minHeight:36,padding:"0 14px",fontSize:14,color:COLORS.navy,fontFamily:FONT.sans,cursor:"pointer"}}>Sign in</button>)}
-            {!isPro&&(<><span style={{background:COLORS.sunk,borderRadius:999,padding:"4px 12px",fontSize:13,color:COLORS.navyMid,fontFamily:FONT.sans}}>{remaining} free {remaining===1?"use":"uses"} left</span><button onClick={()=>{setUpgradeTrigger("manual");setShowUpgrade(true);}} style={{background:COLORS.navy,border:"none",borderRadius:10,minHeight:36,padding:"0 16px",fontSize:14,color:"#fff",fontFamily:FONT.sans,fontWeight:600,cursor:"pointer"}}>Upgrade</button></>)}
-          </div>
-        </div>
-      </div>
+      {carryError && <p role="alert" className="mi-alert">{carryError}</p>}
 
-      {/* Hero */}
-      <div style={{background:COLORS.canvas}}>
-        <div style={{maxWidth:800,margin:"0 auto",padding:"48px 24px 8px"}}>
-          <h1 style={{fontSize:"clamp(32px, 6vw, 40px)",fontWeight:600,color:COLORS.navy,margin:"0 0 12px",lineHeight:1.1,letterSpacing:"-0.03em"}}>Set better goals.<br/>Every time.</h1>
-          <p style={{fontSize:18,lineHeight:"28px",color:COLORS.navyMid,margin:0,maxWidth:"40rem",fontFamily:FONT.sans}}>Match the goal to the person. Get a practical goal-setting guide and a ready-to-use goal brief in seconds.</p>
-        </div>
-      </div>
-
-      <div style={{maxWidth:800,margin:"0 auto",padding:"28px 24px 60px"}}>
-
-        {/* Form */}
-        <div style={{background:COLORS.white,borderRadius:22,boxShadow:SHADOW,padding:"clamp(24px, 5vw, 48px)",marginBottom:32}}>
-          <h2 style={{fontSize:20,fontWeight:600,letterSpacing:"-0.01em",color:COLORS.navy,margin:"0 0 24px",fontFamily:FONT.sans}}>The goal</h2>
-          {carryError && (
-            <p role="alert" style={{ fontSize: 14, lineHeight: "20px", color: COLORS.navy, background: "#fff3e0", borderRadius: 10, padding: "10px 14px", margin: "0 0 20px", fontFamily: FONT.sans }}>{carryError}</p>
-          )}
-          {carried && (
-            <div style={{ background: "#eef2f6", borderRadius: 10, padding: "14px 18px", margin: "0 0 24px", fontFamily: FONT.sans }}>
-              {carried.from.person_id
-                ? <a href={personRecordUrl(carried.from.person_id)} style={{ fontSize: 13, fontWeight: 600, color: COLORS.navy, textUnderlineOffset: 4 }}>{fromLine(carried.from, person?.first_name)}</a>
-                : <span style={{ fontSize: 13, fontWeight: 600, color: COLORS.navy }}>{fromLine(carried.from, person?.first_name)}</span>}
-              {carried.items.map(([k, v]) => (
-                <div key={k} style={{ marginTop: 10 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.muted }}>{k}</div>
-                  <div style={{ fontSize: 14, lineHeight: "20px", color: COLORS.navyMid, whiteSpace: "pre-wrap" }}>{v}</div>
-                </div>
-              ))}
-            </div>
-          )}
-          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(220px, 1fr))",gap:"0 20px"}}>
+      <section className="mi-panel">
+        <StepHead n="1">The goal and the person</StepHead>
+        <div className="mi-stack">
+          <CarriedPanel carried={carried} firstName={person?.first_name} />
+          <div className="mi-two">
             <TextField label="Manager name" value={form.managerName} onChange={f("managerName")} placeholder="Your name" required />
             <TextField label="Person's name" value={form.personName} onChange={f("personName")} placeholder="Their name" required />
           </div>
           <TextField label="Goal title" value={form.goalTitle} onChange={f("goalTitle")} placeholder="e.g. Lead the Q3 client review process independently" required />
           <TextField label="Goal description" value={form.goalDescription} onChange={f("goalDescription")} placeholder="What does this goal involve? What change or achievement are you aiming for?" multiline required />
           <TextField label="What does success look like?" value={form.successCriteria} onChange={f("successCriteria")} placeholder="How will you and they know the goal has been achieved?" multiline />
-          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(220px, 1fr))",gap:"0 20px"}}>
-            <TextField label="Deadline or target date" value={form.deadline} onChange={f("deadline")} placeholder="e.g. End of Q3 / 30 September" />
-            <div style={{marginBottom:16}}>
-              <label style={{display:"block",fontSize:13,fontWeight:600,letterSpacing:"0.01em",color:COLORS.muted,marginBottom:8}}>Goal timeframe</label>
-              <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                {["Short-term (< 1 month)","Medium-term (1–6 months)","Long-term (6+ months)"].map(o=>(
-                  <button key={o} onClick={()=>f("goalTimeframe")(o)} aria-pressed={form.goalTimeframe===o} style={{minHeight:40,padding:"0 18px",border:`1px solid ${form.goalTimeframe===o?COLORS.navy:COLORS.border}`,boxShadow:form.goalTimeframe===o?`inset 0 0 0 1px ${COLORS.navy}`:"none",borderRadius:10,background:form.goalTimeframe===o?COLORS.sunk:COLORS.white,color:COLORS.navy,fontSize:14,fontWeight:form.goalTimeframe===o?600:400,cursor:"pointer",fontFamily:FONT.sans,transition:"all 0.15s"}}>{o}</button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div style={{borderTop:`1px solid ${COLORS.border}`,paddingTop:20,marginTop:4}}>
-            <h3 style={{fontSize:17,fontWeight:600,color:COLORS.navy,margin:"0 0 16px",fontFamily:FONT.sans}}>Goal profile</h3>
-            <ToggleGroup label="Stretch level" value={form.stretchLevel} onChange={f("stretchLevel")} options={[{value:"Low",label:"Low"},{value:"Medium",label:"Medium"},{value:"High",label:"High"}]} />
-            <div style={{marginBottom:16}}>
-              <label style={{display:"block",fontSize:13,fontWeight:600,letterSpacing:"0.01em",color:COLORS.muted,marginBottom:8}}>Goal type <span style={{fontWeight:400}}>(optional: we'll recommend one if you leave it)</span></label>
-              <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                {[{value:"",label:"Recommend for me"},{value:"SMART",label:"SMART"},{value:"Descriptive",label:"Descriptive"},{value:"NLP",label:"NLP Outcome"}].map(o=>(
-                  <button key={o.value} onClick={()=>f("goalType")(o.value)} aria-pressed={form.goalType===o.value} style={{minHeight:40,padding:"0 18px",border:`1px solid ${form.goalType===o.value?COLORS.navy:COLORS.border}`,boxShadow:form.goalType===o.value?`inset 0 0 0 1px ${COLORS.navy}`:"none",borderRadius:10,background:form.goalType===o.value?COLORS.sunk:COLORS.white,color:COLORS.navy,fontSize:14,fontWeight:form.goalType===o.value?600:400,cursor:"pointer",fontFamily:FONT.sans,transition:"all 0.15s"}}>{o.label}</button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div style={{borderTop:`1px solid ${COLORS.border}`,paddingTop:20,marginTop:4}}>
-            <h3 style={{fontSize:17,fontWeight:600,color:COLORS.navy,margin:"0 0 16px",fontFamily:FONT.sans}}>About {form.personName||"the person"}</h3>
-            <ToggleGroup label={"Skill level for this type of goal" + (carried?.skill ? ` (from the ${carried.noun}: still true?)` : "")} value={form.skillLevel} onChange={f("skillLevel")} options={[{value:"Low",label:"Low"},{value:"Medium",label:"Medium"},{value:"High",label:"High"}]} />
-            <ToggleGroup label={"Confidence level" + (carried?.confidence ? ` (from the ${carried.noun}: still true?)` : "")} value={form.confidenceLevel} onChange={f("confidenceLevel")} options={[{value:"Low",label:"Low"},{value:"Medium",label:"Medium"},{value:"High",label:"High"}]} />
-          </div>
-
-          {challengeZone && (
-            <div style={{borderTop:`1px solid ${COLORS.border}`,paddingTop:20,marginTop:4}}>
-              <h3 style={{fontSize:17,fontWeight:600,color:COLORS.navy,margin:"0 0 12px",fontFamily:FONT.sans}}>Challenge assessment</h3>
-              <div style={{background:challengeZone.colorLight,borderRadius:10,padding:"16px 20px"}}>
-                <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}><span aria-hidden="true" style={{width:10,height:10,borderRadius:999,background:challengeZone.color,flexShrink:0}} /><p style={{fontSize:15,fontWeight:600,color:COLORS.navy,margin:0,fontFamily:FONT.sans}}>{challengeZone.zone}</p></div>
-                <p style={{fontSize:13,color:COLORS.text,margin:"0 0 6px",fontFamily:FONT.sans,lineHeight:1.5}}>{challengeZone.summary}</p>
-                <p style={{fontSize:13,color:COLORS.navyMid,margin:0,fontFamily:FONT.sans,lineHeight:1.5}}>{challengeZone.supportLevel}</p>
-              </div>
-            </div>
-          )}
-
-          {cadence && (
-            <div style={{borderTop:`1px solid ${COLORS.border}`,paddingTop:20,marginTop:4}}>
-              <h3 style={{fontSize:17,fontWeight:600,color:COLORS.navy,margin:"0 0 12px",fontFamily:FONT.sans}}>Suggested review cadence</h3>
-              <div style={{background:COLORS.tealLight,borderRadius:10,padding:"16px 20px"}}>
-                <p style={{fontSize:15,fontWeight:600,color:COLORS.navy,margin:"0 0 4px",fontFamily:FONT.sans}}>{cadence.frequency}</p>
-                <p style={{fontSize:13,color:COLORS.text,margin:"0 0 6px",fontFamily:FONT.sans}}>{cadence.format}</p>
-                <p style={{fontSize:13,color:COLORS.navyMid,margin:0,fontFamily:FONT.sans,lineHeight:1.5}}>{cadence.rationale}</p>
-              </div>
-            </div>
-          )}
-
-          <div style={{borderTop:`1px solid ${COLORS.border}`,paddingTop:16,marginTop:16,display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:12}}>
-            <label style={{display:"flex",alignItems:"center",gap:10,cursor:"pointer",fontSize:14,color:COLORS.navyMid,fontFamily:FONT.sans}}>
-              <input type="checkbox" checked={form.saveLocally} onChange={e=>setForm(p=>({...p,saveLocally:e.target.checked}))} style={{width:18,height:18,accentColor:COLORS.navy}} />
-              Save this goal to history
-            </label>
-            {error && <p style={{fontSize:13,color:COLORS.red,margin:0,fontFamily:FONT.sans}}>{error}</p>}
-          </div>
-
-          <button onClick={generate} disabled={loading} style={{width:"100%",marginTop:20,minHeight:52,padding:"0 24px",background:COLORS.navy,opacity:loading?0.7:1,color:"#fff",border:"none",borderRadius:10,fontSize:16,fontWeight:600,cursor:loading?"not-allowed":"pointer",fontFamily:FONT.sans,transition:"opacity 0.2s"}}>
-            {loading?"Generating your goal-setting guide...":"Generate goal-setting guide"}
-          </button>
-          {!isPro&&remaining<=1&&!loading&&(<p style={{textAlign:"center",fontSize:12,color:COLORS.amber,marginTop:10,fontFamily:FONT.sans}}>{remaining===0?"You've used all free goals.":"Last free goal."}{" "}<span style={{textDecoration:"underline",cursor:"pointer"}} onClick={()=>{setUpgradeTrigger("limit");setShowUpgrade(true);}}>Upgrade for unlimited access.</span></p>)}
+          <TextField label="Deadline or target date" value={form.deadline} onChange={f("deadline")} placeholder="e.g. End of Q3 / 30 September" />
+          <ToggleGroup label="Goal timeframe" value={form.goalTimeframe} onChange={f("goalTimeframe")} wide
+            options={["Short-term (< 1 month)", "Medium-term (1–6 months)", "Long-term (6+ months)"].map(o => ({ value: o, label: o }))} />
         </div>
+      </section>
 
-        {/* Goal sharpening */}
-        {goalCheck && !goalAccepted && (
-          <div style={{background:COLORS.amberLight,borderRadius:10,padding:"24px 28px",marginBottom:24}}>
-            <div style={{display:"flex",alignItems:"flex-start",gap:14,marginBottom:16}}>
-              <div><p style={{fontSize:14,fontWeight:700,color:COLORS.navy,margin:"0 0 4px",fontFamily:FONT.sans}}>Your goal needs sharpening</p><p style={{fontSize:13,color:COLORS.text,margin:0,fontFamily:FONT.sans,lineHeight:1.6}}>{goalCheck.reason}</p></div>
-            </div>
-            <div style={{marginBottom:16}}>
-              <label style={{display:"block",fontSize:13,fontWeight:600,color:COLORS.navy,marginBottom:8,fontFamily:FONT.sans}}>Suggested rewrite. Edit it if you need to.</label>
-              <textarea value={sharpenedGoal} onChange={e=>setSharpenedGoal(e.target.value)} rows={4} style={{width:"100%",padding:"12px 16px",border:`1px solid ${COLORS.border}`,borderRadius:10,fontSize:15,lineHeight:1.6,color:COLORS.text,fontFamily:FONT.sans,boxSizing:"border-box",background:COLORS.white,resize:"vertical"}} />
-            </div>
-            <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-              <button onClick={()=>{setGoalAccepted(true);runGenerate(sharpenedGoal);}} style={{minHeight:44,padding:"0 24px",background:COLORS.navy,color:"#fff",border:"none",borderRadius:10,fontSize:15,fontWeight:600,cursor:"pointer",fontFamily:FONT.sans}}>Use this and generate the guide</button>
-              <button onClick={()=>{setGoalCheck(null);setGoalAccepted(true);setSharpenedGoal(form.goalDescription);runGenerate(form.goalDescription);}} style={{minHeight:44,padding:"0 24px",background:COLORS.white,color:COLORS.navy,border:`1px solid ${COLORS.border}`,borderRadius:10,fontSize:15,fontWeight:500,cursor:"pointer",fontFamily:FONT.sans}}>Keep my original wording</button>
-            </div>
-          </div>
-        )}
-
-        {/* Results */}
-        {result && (
-          <div ref={resultsRef}>
-            <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20,flexWrap:"wrap"}}>
-              <h2 style={{fontSize:28,fontWeight:600,letterSpacing:"-0.02em",color:COLORS.navy,margin:0,fontFamily:FONT.sans}}>Your goal-setting guide</h2>
-              <Badge color="green">Ready to use</Badge>
-            </div>
-
-            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(220px, 1fr))",gap:12,marginBottom:20}}>
-              <div style={{background:COLORS.white,border:`1px solid ${COLORS.border}`,borderRadius:10,padding:"20px 24px"}}>
-                <p style={{fontSize:13,fontWeight:600,color:COLORS.muted,letterSpacing:"0.01em",margin:"0 0 4px",fontFamily:FONT.sans}}>Goal type</p>
-                <p style={{fontSize:18,fontWeight:600,color:COLORS.navy,margin:"0 0 4px"}}>{GOAL_TYPE_INFO[result.goalType]?.label||result.goalType}</p>
-                <p style={{fontSize:14,color:COLORS.navyMid,margin:0,fontFamily:FONT.sans,lineHeight:"20px"}}>{GOAL_TYPE_INFO[result.goalType]?.desc}</p>
-              </div>
-              <div style={{background:COLORS.white,border:`1px solid ${COLORS.border}`,borderRadius:10,padding:"20px 24px"}}>
-                <p style={{fontSize:13,fontWeight:600,color:COLORS.muted,letterSpacing:"0.01em",margin:"0 0 4px",fontFamily:FONT.sans}}>Coaching mode</p>
-                <p style={{fontSize:18,fontWeight:600,color:COLORS.navy,margin:"0 0 4px"}}>{result.coachingMode}</p>
-                <p style={{fontSize:14,color:COLORS.navyMid,margin:0,fontFamily:FONT.sans,lineHeight:"20px"}}>{{Direct:"Clear guidance and close involvement.",Coaching:"Questions that build their thinking.",Supporting:"Encouragement and evidence of capability.",Delegating:"Clear goal, agreed freedom, then trust."}[result.coachingMode]||""}</p>
-              </div>
-            </div>
-
-            <div style={{background:result.challengeZone.colorLight,borderRadius:10,padding:"20px 24px",marginBottom:20}}>
-              <div style={{marginBottom:10}}>
-                <p style={{fontSize:13,fontWeight:600,color:COLORS.navy,letterSpacing:"0.01em",margin:"0 0 2px"}}>Challenge assessment</p>
-                <div style={{display:"flex",alignItems:"center",gap:8}}><span aria-hidden="true" style={{width:10,height:10,borderRadius:999,background:result.challengeZone.color,flexShrink:0}} /><p style={{fontSize:16,fontWeight:700,color:COLORS.navy,margin:0}}>{result.challengeZone.zone}</p></div>
-              </div>
-              <p style={{fontSize:13,color:COLORS.text,lineHeight:1.6,margin:"0 0 6px",fontFamily:FONT.sans}}>{result.challengeZone.summary}</p>
-              <p style={{fontSize:13,color:COLORS.navyMid,lineHeight:1.5,margin:0,fontFamily:FONT.sans}}>{result.challengeZone.supportLevel}</p>
-            </div>
-
-            <div style={{background:COLORS.tealLight,borderRadius:10,padding:"20px 24px",marginBottom:20}}>
-              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12,flexWrap:"wrap",gap:10}}>
-                <div style={{display:"flex",alignItems:"center",gap:10}}>
-                  <div><p style={{fontSize:13,fontWeight:600,color:COLORS.navy,letterSpacing:"0.01em",margin:"0 0 2px"}}>Recommended review cadence</p><p style={{fontSize:16,fontWeight:700,color:COLORS.navy,margin:0}}>{result.cadence.frequency}</p></div>
-                </div>
-                {!result.cadence.frequency.toLowerCase().includes("milestone")&&(
-                  <button onClick={()=>generateICS({goalTitle:result.goalTitle,personName:result.personName,managerName:result.managerName,cadence:result.cadence})} style={{display:"flex",alignItems:"center",minHeight:40,padding:"0 18px",background:COLORS.navy,color:"#fff",border:"none",borderRadius:10,fontSize:14,fontWeight:600,cursor:"pointer",fontFamily:FONT.sans,whiteSpace:"nowrap"}}>Add to calendar</button>
-                )}
-              </div>
-              <p style={{fontSize:13,color:COLORS.text,lineHeight:1.6,margin:"0 0 8px",fontFamily:FONT.sans}}><strong>Format:</strong> {result.cadence.format}</p>
-              <p style={{fontSize:13,color:COLORS.navyMid,lineHeight:1.6,margin:0,fontFamily:FONT.sans}}>{result.cadence.rationale}</p>
-            </div>
-
-            <OutputBox title="Advice for the manager" content={result.advice} badge={{color:"blue",label:"Manager only"}} />
-            <OutputBox title={`Goal brief for ${displayName(result.personName)}`} content={result.brief} badge={{color:"teal",label:"Share with your person"}} spoken />
-            {result.goalTemplate && <OutputBox title="Goal template" content={result.goalTemplate} badge={{color:"purple",label:"Use in your conversation"}} spoken />}
-
-            <div style={{background:COLORS.white,borderRadius:10,padding:"16px 20px",border:`1px solid ${COLORS.border}`,display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:12}}>
-              <p style={{fontSize:14,color:COLORS.navyMid,margin:0,fontFamily:FONT.sans}}>Every output is editable. Adjust it to fit your voice before sharing.</p>
-              <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
-                {user && splitName((result?.personName || form.personName)) && (
-                  <button onClick={saveToPerson} disabled={saveState !== "idle"} style={{ fontSize: 14, minHeight: 44, padding: "0 20px", background: saveState === "saved" ? COLORS.greenLight : COLORS.navy, border: saveState === "saved" ? `1px solid ${COLORS.green}` : "none", borderRadius: 10, color: saveState === "saved" ? COLORS.green : COLORS.white, cursor: saveState === "idle" ? "pointer" : "default", fontFamily: FONT.sans, fontWeight: 600 }}>
-                    {saveState === "saved" ? `Saved to ${(person || teamMatch).first_name}'s record` : saveState === "saving" ? "Saving..." : (person || teamMatch) ? `Save to ${(person || teamMatch).first_name}'s record` : `Add ${splitName((result?.personName || form.personName)).first_name} to your team and save`}
-                  </button>
-                )}
-                {user && splitName((result?.personName || form.personName)) && (
-                  <button onClick={handOver} disabled={handOverState !== "idle" || saveState === "saving"} style={{ fontSize: 14, minHeight: 44, padding: "0 20px", background: COLORS.navy, border: "none", borderRadius: 10, color: "#fff", cursor: handOverState === "idle" ? "pointer" : "default", fontFamily: FONT.sans, fontWeight: 600, opacity: handOverState === "idle" ? 1 : 0.7 }}>
-                    {handOverState === "idle" ? "Hand over the first piece of work" : "Saving..."}
-                  </button>
-                )}
-                <button onClick={downloadPdf} disabled={downloadingPdf} style={{fontSize:14,minHeight:44,padding:"0 20px",background:COLORS.white,border:`1px solid ${COLORS.border}`,borderRadius:10,color:COLORS.navy,cursor:downloadingPdf?"default":"pointer",fontFamily:FONT.sans,fontWeight:600,opacity:downloadingPdf?0.7:1}}>{downloadingPdf?"Preparing PDF...":(isPro?"Download PDF":"Download PDF (Pro)")}</button>
-                <a href={DASHBOARD_URL} style={{fontSize:14,minHeight:44,padding:"0 20px",background:COLORS.white,border:`1px solid ${COLORS.border}`,borderRadius:10,color:COLORS.navy,cursor: "pointer",fontFamily:FONT.sans,fontWeight:600, display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Back to dashboard</a>
-                <button onClick={resetAll} style={{fontSize:14,minHeight:44,padding:"0 20px",background:COLORS.white,border:`1px solid ${COLORS.border}`,borderRadius:10,color:COLORS.navy,cursor:"pointer",fontFamily:FONT.sans,fontWeight:500}}>New goal</button>
-              </div>
-            </div>
-            {addedPerson && saveState === "saved" && (
-              <p style={{ fontSize: 14, lineHeight: "22px", color: COLORS.navyMid, margin: 0, fontFamily: FONT.sans }}>
-                {addedPerson.first_name} is now on your team. <a href={personRecordUrl(addedPerson.id)} style={{ color: COLORS.navy, textUnderlineOffset: 4 }}>Open {addedPerson.first_name}&rsquo;s record</a> to add their role and what they respond to. Every tool reads it.
-              </p>
-            )}
-          </div>
-        )}
-
-        {!result && !loading && (
-          <div style={{marginTop:8}}>
-            <h3 style={{fontSize:13,fontWeight:600,color:COLORS.muted,letterSpacing:"0.01em",margin:"0 0 16px",fontFamily:FONT.sans}}>How it works</h3>
-            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(200px, 1fr))",gap:12}}>
-              {[{n:"1",title:"Describe the goal",desc:"Tell us what you are aiming for and for whom."},{n:"2",title:"Profile the person",desc:"Skill, confidence, and stretch level shape the right approach."},{n:"3",title:"Get your guide",desc:"Receive a goal-setting plan and a ready goal brief."}].map(s=>(
-                <div key={s.n} style={{background:COLORS.white,border:`1px solid ${COLORS.border}`,borderRadius:10,padding:"20px 22px"}}>
-                  <div style={{fontSize:20,fontWeight:600,color:COLORS.teal,marginBottom:8,fontFamily:FONT.sans}}>{s.n}</div>
-                  <p style={{fontSize:15,fontWeight:600,color:COLORS.navy,margin:"0 0 4px",fontFamily:FONT.sans}}>{s.title}</p>
-                  <p style={{fontSize:14,color:COLORS.navyMid,margin:0,lineHeight:"20px",fontFamily:FONT.sans}}>{s.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div style={{borderTop:`1px solid ${COLORS.border}`,marginTop:40,paddingTop:20,textAlign:"center"}}>
-          <p style={{fontSize:13,color:COLORS.muted,margin:0,fontFamily:FONT.sans}}>
-            Goal Ignite, part of <a href="https://management-ignition.com" style={{color:COLORS.navyMid,textUnderlineOffset:4}}>Management Ignition</a>
-            {!isPro&&<> · {remaining} free {remaining===1?"use":"uses"} remaining · <span style={{textDecoration:"underline",textUnderlineOffset:4,cursor:"pointer",color:COLORS.navyMid}} onClick={()=>{setUpgradeTrigger("manual");setShowUpgrade(true);}}>Upgrade</span></>}
-            {isPro&&<> · <span style={{color:COLORS.green,fontWeight:600}}>Pro, unlimited access</span></>}
-          </p>
+      <section className="mi-panel">
+        <StepHead n="2">Goal profile</StepHead>
+        <div className="mi-stack">
+          <ToggleGroup label="Stretch level" value={form.stretchLevel} onChange={f("stretchLevel")} options={LEVELS} />
+          <ToggleGroup label="Goal type" hint="Optional: we'll recommend one if you leave it." value={form.goalType} onChange={f("goalType")} wide
+            options={[{ value: "", label: "Recommend for me" }, { value: "SMART", label: "SMART" }, { value: "Descriptive", label: "Descriptive" }, { value: "NLP", label: "NLP Outcome" }]} />
         </div>
-      </div>
-    </div>
+      </section>
+
+      <section className="mi-panel">
+        <StepHead n="3">About {displayName(form.personName) || "the person"}</StepHead>
+        <div className="mi-two">
+          <ToggleGroup label={"Skill level for this type of goal" + stillTrue(carried?.skill)} value={form.skillLevel} onChange={f("skillLevel")} options={LEVELS} />
+          <ToggleGroup label={"Confidence level" + stillTrue(carried?.confidence)} value={form.confidenceLevel} onChange={f("confidenceLevel")} options={LEVELS} />
+        </div>
+        {challengeZone && cadence && (
+          <div className="mi-two" style={{ marginTop: 24, alignItems: "stretch" }}>
+            <Reading label="Challenge assessment" title={challengeZone.zone} lines={[challengeZone.summary, challengeZone.supportLevel]} />
+            <Reading label="Suggested review cadence" title={cadence.frequency} lines={[cadence.format, cadence.rationale]} />
+          </div>
+        )}
+        <div className="mi-stack" style={{ marginTop: 20 }}>
+          <label className="mi-check">
+            <input type="checkbox" checked={form.saveLocally} onChange={e => setForm(p => ({ ...p, saveLocally: e.target.checked }))} />
+            Save this goal to history
+          </label>
+          {error && !result && <p role="alert" className="mi-error">{error}</p>}
+          <div>
+            <button type="button" className="mi-btn main" onClick={generate} disabled={loading}>
+              {loading ? "Generating your goal-setting guide..." : "Generate goal-setting guide"}
+            </button>
+          </div>
+          {!isPro && remaining <= 1 && !loading && <LastFree remaining={remaining} noun="goal" onUpgrade={upgrade("limit")} />}
+        </div>
+      </section>
+
+      {goalCheck && !goalAccepted && (
+        <SharpenPanel title="Your goal needs sharpening" reason={goalCheck.reason} value={sharpenedGoal} onChange={setSharpenedGoal}
+          onUse={() => { setGoalAccepted(true); runGenerate(sharpenedGoal); }}
+          onKeep={() => { setGoalCheck(null); setGoalAccepted(true); setSharpenedGoal(form.goalDescription); runGenerate(form.goalDescription); }} />
+      )}
+
+      {result && (
+        <div ref={resultsRef} className="mi-stack" style={{ gap: 24 }}>
+          <h2 className="mi-h2" style={{ fontSize: 32 }}>Your goal-setting guide</h2>
+
+          <section className="mi-navy">
+            <p className="mi-label" style={{ margin: 0 }}>Challenge assessment</p>
+            <h3 className="mi-big">{result.challengeZone.zone}</h3>
+            <p className="mi-text" style={{ marginTop: 14, fontSize: 17, maxWidth: 820 }}>{result.challengeZone.summary}</p>
+            <p className="mi-text" style={{ marginTop: 8, maxWidth: 820 }}>{result.challengeZone.supportLevel}</p>
+            <div className="mi-inset">
+              <div>
+                <p className="mi-label">Goal type</p>
+                <h4 className="mi-h3">{GOAL_TYPE_INFO[result.goalType]?.label || result.goalType}</h4>
+                <p className="mi-text" style={{ marginTop: 6 }}>{GOAL_TYPE_INFO[result.goalType]?.desc}</p>
+              </div>
+              <div>
+                <p className="mi-label">Coaching mode</p>
+                <h4 className="mi-h3">{result.coachingMode}</h4>
+                <p className="mi-text" style={{ marginTop: 6 }}>{{ Direct: "Clear guidance and close involvement.", Coaching: "Questions that build their thinking.", Supporting: "Encouragement and evidence of capability.", Delegating: "Clear goal, agreed freedom, then trust." }[result.coachingMode] || ""}</p>
+              </div>
+            </div>
+          </section>
+
+          <div className="mi-two outputs">
+            <OutputBox toolName="Goal Ignite" kind="send" label={`For ${shortName} · ready to send`} title="Goal brief" shareTitle={`Goal brief for ${displayName(result.personName)}`} content={result.brief} />
+            <OutputBox toolName="Goal Ignite" kind="private" label="For you · private" title="Your coaching notes" shareTitle="Advice for the manager" content={result.advice}>
+              <div className="mi-cadence">
+                <p className="mi-label">Recommended review cadence</p>
+                <h3 className="mi-h3">{result.cadence.frequency}</h3>
+                <p className="mi-text" style={{ marginTop: 10 }}><strong>Format:</strong> {result.cadence.format}</p>
+                <p className="mi-text" style={{ marginTop: 8 }}>{result.cadence.rationale}</p>
+                {!result.cadence.frequency.toLowerCase().includes("milestone") && (
+                  <button type="button" className="mi-btn on-navy" style={{ marginTop: 16 }} onClick={() => generateICS({ goalTitle: result.goalTitle, personName: result.personName, managerName: result.managerName, cadence: result.cadence })}>Add to calendar</button>
+                )}
+              </div>
+            </OutputBox>
+          </div>
+          {result.goalTemplate && <OutputBox toolName="Goal Ignite" kind="send" label="For the two of you · use in your conversation" title="Goal template" shareTitle="Goal template" content={result.goalTemplate} />}
+
+          {error && <p role="alert" className="mi-error">{error}</p>}
+
+          {canSave && (
+            <NextOnRecord tool="delegate" name={shortName} onTeam={onTeam} line="Delegation, to put the goal to work."
+              saveState={saveState} onSave={saveToPerson} handOverState={handOverState} onHandOver={handOver} action="Hand over the first piece of work" />
+          )}
+          {addedPerson && saveState === "saved" && <AddedNote person={addedPerson} />}
+
+          <ResultBar note="Every output is editable. Adjust it to fit your voice before sharing.">
+            <button type="button" className="mi-btn ghost" onClick={downloadPdf} disabled={downloadingPdf}>{downloadingPdf ? "Preparing PDF..." : (isPro ? "Download PDF" : "Download PDF (Pro)")}</button>
+            <button type="button" className="mi-btn ghost" onClick={resetAll}>New goal</button>
+          </ResultBar>
+        </div>
+      )}
+
+      {!result && !loading && (
+        <HowItWorks steps={[
+          ["Describe the goal", "Tell us what you are aiming for and for whom."],
+          ["Profile the person", "Skill, confidence, and stretch level shape the right approach."],
+          ["Get your guide", "Receive a goal-setting plan and a ready goal brief."],
+        ]} />
+      )}
+
+      <ToolFoot toolName="Goal Ignite" isPro={isPro} remaining={remaining} onUpgrade={upgrade("manual")} />
+    </ToolShell>
   );
 }
