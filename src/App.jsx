@@ -1,8 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import MethodLink from "./MethodLink.jsx";
+import SignInModal from "./SignInModal.jsx";
 
 // The way back to the app, from the header and from the end of every result.
 const DASHBOARD_URL = "https://app.management-ignition.com/";
+// Goal Ignite is not sold on its own. Subscriptions and access codes live in the app.
+const SUBSCRIBE_URL = "https://app.management-ignition.com/account";
 // PDF file names: tool, person, then what the work is about, so a saved file says what it is.
 const pdfName = (...parts) => parts
   .map(s => String(s || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60).trim())
@@ -186,63 +189,17 @@ function ToggleGroup({ label, value, onChange, options }) {
   );
 }
 
-function AuthModal({ onClose }) {
-  const [email, setEmail] = useState(""), [sent, setSent] = useState(false), [loading, setLoading] = useState(false), [error, setError] = useState("");
-  const send = async () => { if (!email.trim()) { setError("Please enter your email."); return; } setLoading(true); setError(""); const {error:e} = await supabase.auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:window.location.origin}}); if(e){setError(e.message);setLoading(false);return;} setSent(true); setLoading(false); };
-  return (
-    <div style={{position:"fixed",inset:0,background:"rgba(27,42,74,0.55)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:1000,padding:20}}>
-      <div style={{background:COLORS.white,borderRadius:22,boxShadow:SHADOW,padding:"40px 36px",maxWidth:420,width:"100%"}}>
-        {!sent ? (<>
-          <div style={{textAlign:"center",marginBottom:24}}>
-            <h2 style={{fontSize:20,fontWeight:700,color:COLORS.navy,margin:"0 0 8px",fontFamily:FONT.sans}}>Sign in to Goal Ignite</h2>
-            <p style={{fontSize:14,color:COLORS.muted,margin:0,fontFamily:FONT.sans,lineHeight:1.6}}>Enter your email and we will send you a magic link. No password needed.</p>
-          </div>
-          <input type="email" value={email} onChange={e=>setEmail(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="your@email.com" style={{width:"100%",minHeight:44,padding:"10px 16px",border:`1px solid ${COLORS.border}`,borderRadius:10,fontSize:15,color:COLORS.text,boxSizing:"border-box",fontFamily:FONT.sans,marginBottom:12}} />
-          {error && <p style={{fontSize:13,color:COLORS.red,margin:"0 0 10px",fontFamily:FONT.sans}}>{error}</p>}
-          <button onClick={send} disabled={loading} style={{width:"100%",minHeight:44,padding:"0 24px",background:COLORS.navy,color:"#fff",border:"none",borderRadius:10,fontSize:15,fontWeight:600,cursor:loading?"not-allowed":"pointer",fontFamily:FONT.sans,marginBottom:10}}>{loading?"Sending...":"Send magic link"}</button>
-          <button onClick={onClose} style={{width:"100%",background:"none",border:"none",color:COLORS.muted,fontSize:13,cursor:"pointer",padding:4,fontFamily:FONT.sans}}>Cancel</button>
-        </>) : (
-          <div style={{textAlign:"center"}}>
-            <h2 style={{fontSize:20,fontWeight:700,color:COLORS.navy,margin:"0 0 10px",fontFamily:FONT.sans}}>Check your email</h2>
-            <p style={{fontSize:14,color:COLORS.muted,lineHeight:1.6,margin:"0 0 20px",fontFamily:FONT.sans}}>We sent a magic link to <strong>{email}</strong>.</p>
-            <button onClick={onClose} style={{background:"none",border:"none",color:COLORS.muted,fontSize:13,cursor:"pointer",fontFamily:FONT.sans}}>Close</button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function UpgradeModal({ onClose, triggered }) {
-  const [loadingPlan, setLoadingPlan] = useState(null), [checkoutError, setCheckoutError] = useState("");
-  const plans = [{id:"monthly",name:"Monthly",price:"£4.99",period:"/month",desc:"Full access, cancel anytime.",highlight:false},{id:"annual",name:"Annual",price:"£59.99",period:"/year",desc:"Best value: two months free.",highlight:true},{id:"lifetime",name:"Lifetime",price:"£49.99",period:"one-off",desc:"Pay once, use forever.",highlight:false}];
-  const handleCheckout = async (planId) => { setLoadingPlan(planId); setCheckoutError(""); try { const r=await fetch("/api/stripe-checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({plan:planId,origin:window.location.origin})}); const d=await r.json(); if(d.url){window.location.href=d.url;}else{setCheckoutError("Something went wrong.");setLoadingPlan(null);} } catch { setCheckoutError("Something went wrong.");setLoadingPlan(null); } };
+  const heading = triggered === "limit" ? `You have used your ${FREE_LIMIT} free goals`
+    : triggered === "pdf" ? "The branded PDF comes with a subscription"
+    : "Goal Ignite is part of Management Ignition";
   return (
-    <div style={{position:"fixed",inset:0,background:"rgba(27,42,74,0.55)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:1000,padding:20}}>
-      <div style={{background:COLORS.white,borderRadius:22,boxShadow:SHADOW,padding:"40px 36px",maxWidth:520,width:"100%"}}>
-        <div style={{textAlign:"center",marginBottom:28}}>
-          <h2 style={{fontSize:22,fontWeight:700,color:COLORS.navy,margin:"0 0 8px",fontFamily:FONT.sans}}>{triggered==="limit"?"You have used your 3 free goals":triggered==="pdf"?"Download this as a branded PDF":"Goal Ignite Pro"}</h2>
-          <p style={{fontSize:14,color:COLORS.muted,margin:0,lineHeight:1.6,fontFamily:FONT.sans}}>{triggered==="pdf"?"Pro lets you download the complete goal, inputs, challenge zone, cadence, and both the advice and the brief, as a branded PDF for your records.":"Unlimited goals, challenge zone analysis, calendar integration, and full coaching guides."}</p>
-        </div>
-        <div style={{display:"flex",flexDirection:"column",gap:10,marginBottom:20}}>
-          {plans.map(plan => (
-            <div key={plan.id} style={{border:`1px solid ${plan.highlight?COLORS.navy:COLORS.border}`,boxShadow:plan.highlight?`inset 0 0 0 1px ${COLORS.navy}`:"none",borderRadius:10,padding:"14px 18px",display:"flex",alignItems:"center",justifyContent:"space-between",background:COLORS.white,gap:12,flexWrap:"wrap"}}>
-              <div style={{flex:1}}>
-                <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:2}}><span style={{fontSize:14,fontWeight:700,color:COLORS.navy,fontFamily:FONT.sans}}>{plan.name}</span>{plan.highlight&&<Badge color="teal">Most popular</Badge>}</div>
-                <p style={{fontSize:12.5,color:COLORS.muted,margin:0,fontFamily:FONT.sans}}>{plan.desc}</p>
-              </div>
-              <div style={{display:"flex",alignItems:"center",gap:12,flexShrink:0}}>
-                <div style={{textAlign:"right"}}><span style={{fontSize:18,fontWeight:700,color:COLORS.navy,fontFamily:FONT.sans}}>{plan.price}</span><span style={{fontSize:12,color:COLORS.muted,fontFamily:FONT.sans}}> {plan.period}</span></div>
-                <button onClick={()=>handleCheckout(plan.id)} disabled={!!loadingPlan} style={{minHeight:40,padding:"0 18px",background:plan.highlight?COLORS.navy:COLORS.white,color:plan.highlight?"#fff":COLORS.navy,border:`1px solid ${plan.highlight?COLORS.navy:COLORS.border}`,borderRadius:10,fontSize:13,fontWeight:600,cursor:loadingPlan?"not-allowed":"pointer",fontFamily:FONT.sans,opacity:loadingPlan&&loadingPlan!==plan.id?0.5:1,minWidth:80}}>{loadingPlan===plan.id?"...":"Select"}</button>
-              </div>
-            </div>
-          ))}
-        </div>
-        {checkoutError && <p style={{fontSize:13,color:COLORS.red,textAlign:"center",margin:"0 0 12px",fontFamily:FONT.sans}}>{checkoutError}</p>}
-        <div style={{borderTop:`1px solid ${COLORS.border}`,paddingTop:16,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-          <p style={{fontSize:12,color:COLORS.muted,margin:0,fontFamily:FONT.sans}}>Secure payment by Stripe. Cancel anytime.</p>
-          <button onClick={onClose} style={{background:"none",border:"none",color:COLORS.muted,fontSize:13,cursor:"pointer",padding:4,fontFamily:FONT.sans}}>Maybe later</button>
-        </div>
+    <div role="dialog" aria-modal="true" aria-label={heading} style={{ position: "fixed", inset: 0, background: "rgba(27,42,74,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 }}>
+      <div style={{ background: COLORS.white, borderRadius: 22, boxShadow: SHADOW, padding: "40px 36px", maxWidth: 460, width: "100%", textAlign: "center" }}>
+        <h2 style={{ fontSize: 22, fontWeight: 700, color: COLORS.navy, margin: "0 0 10px", fontFamily: FONT.sans }}>{heading}</h2>
+        <p style={{ fontSize: 14, color: COLORS.muted, margin: "0 0 24px", lineHeight: 1.6, fontFamily: FONT.sans }}>One Management Ignition subscription opens all five tools, with a record for each person on your team and every guide as a branded PDF. If you have an access code, enter it on the same page.</p>
+        <a href={SUBSCRIBE_URL} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 44, padding: "0 24px", background: COLORS.navy, color: "#fff", borderRadius: 10, fontSize: 15, fontWeight: 600, textDecoration: "none", fontFamily: FONT.sans, marginBottom: 10 }}>See subscription options</a>
+        <button onClick={onClose} style={{ background: "none", border: "none", color: COLORS.muted, fontSize: 13, cursor: "pointer", padding: 4, fontFamily: FONT.sans }}>Maybe later</button>
       </div>
     </div>
   );
@@ -293,8 +250,8 @@ export default function GoalIgnite() {
   const [showAuth, setShowAuth] = useState(false);
   const [usageCount, setUsageCount] = useState(getUsageCount());
   const [history, setHistory] = useState(getSavedGoals());
-  const [isPro, setIsPro] = useState(() => { try { return localStorage.getItem("gi_pro")==="true"; } catch { return false; } });
-  const [showSuccessBanner, setShowSuccessBanner] = useState(false);
+  // Access has one source: the signed-in account's subscription, read below.
+  const [isPro, setIsPro] = useState(false);
   const [user, setUser] = useState(null);
   const [goalCheck, setGoalCheck] = useState(null);
   const [sharpenedGoal, setSharpenedGoal] = useState("");
@@ -313,7 +270,7 @@ export default function GoalIgnite() {
   // The suite. Who is signed in, do they have access, and which person are
   // they working on. Entitlement is one call now, replacing the local flag.
   useEffect(() => {
-    if (!user) { setPerson(null); return; }
+    if (!user) { setPerson(null); setIsPro(false); return; }
     let cancelled = false;
 
     (async () => {
@@ -348,11 +305,8 @@ export default function GoalIgnite() {
     return () => { cancelled = true; };
   }, [user]);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if(params.get("session_id")){try{localStorage.setItem("gi_pro","true");}catch{} setIsPro(true);setShowSuccessBanner(true);window.history.replaceState({},"","/");setTimeout(()=>setShowSuccessBanner(false),6000);}
-    if(params.get("cancelled")) window.history.replaceState({},"","/");
-  }, []);
+  // Earlier versions kept a Pro flag in the browser. It no longer counts for anything.
+  useEffect(() => { try { localStorage.removeItem("gi_pro"); } catch {} }, []);
 
   useEffect(() => {
     if(form.stretchLevel&&form.skillLevel&&form.confidenceLevel){
@@ -614,15 +568,14 @@ GOAL_TEMPLATE:
       setDownloadingPdf(false);
     }
   };
-  const signOut = async () => { await supabase.auth.signOut();setUser(null);setIsPro(false);try{localStorage.removeItem("gi_pro");}catch{} };
+  const signOut = async () => { await supabase.auth.signOut();setUser(null);setIsPro(false); };
   const remaining = isPro?null:Math.max(0,FREE_LIMIT-usageCount);
 
   return (
     <div style={{fontFamily:FONT.sans,background:COLORS.canvas,color:COLORS.text,minHeight:"100vh"}}>
       {showUpgrade && <UpgradeModal onClose={()=>setShowUpgrade(false)} triggered={upgradeTrigger} />}
       {showHistory && <HistoryPanel items={history} onClose={()=>setShowHistory(false)} />}
-      {showAuth && <AuthModal onClose={()=>setShowAuth(false)} />}
-      {showSuccessBanner && <div style={{background:COLORS.tealLight,padding:"12px 24px",textAlign:"center"}}><p style={{fontSize:14,fontWeight:600,color:COLORS.navy,margin:0,fontFamily:FONT.sans}}>Payment successful. You now have unlimited access to Goal Ignite Pro.</p></div>}
+      {showAuth && <SignInModal toolName="Goal Ignite" supabase={supabase} theme={{ COLORS, FONT, SHADOW, danger: COLORS.red }} onClose={() => setShowAuth(false)} />}
 
       {/* Header */}
       <div style={{height:3,background:COLORS.tool}} />
@@ -854,7 +807,7 @@ GOAL_TEMPLATE:
         <div style={{borderTop:`1px solid ${COLORS.border}`,marginTop:40,paddingTop:20,textAlign:"center"}}>
           <p style={{fontSize:13,color:COLORS.muted,margin:0,fontFamily:FONT.sans}}>
             Goal Ignite, part of <a href="https://management-ignition.com" style={{color:COLORS.navyMid,textUnderlineOffset:4}}>Management Ignition</a>
-            {!isPro&&<> · {remaining} free {remaining===1?"use":"uses"} remaining · <span style={{textDecoration:"underline",textUnderlineOffset:4,cursor:"pointer",color:COLORS.navyMid}} onClick={()=>{setUpgradeTrigger("manual");setShowUpgrade(true);}}>Upgrade to Pro</span></>}
+            {!isPro&&<> · {remaining} free {remaining===1?"use":"uses"} remaining · <span style={{textDecoration:"underline",textUnderlineOffset:4,cursor:"pointer",color:COLORS.navyMid}} onClick={()=>{setUpgradeTrigger("manual");setShowUpgrade(true);}}>Upgrade</span></>}
             {isPro&&<> · <span style={{color:COLORS.green,fontWeight:600}}>Pro, unlimited access</span></>}
           </p>
         </div>
